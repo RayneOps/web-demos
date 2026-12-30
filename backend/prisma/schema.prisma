@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Hotel {
+  id                  String    @id @default(cuid())
+  name                String
+  address             String
+  city                String
+  country             String
+  phone               String
+  email               String
+  checkInTime         String    @default("15:00")
+  checkOutTime        String    @default("11:00")
+  timezone            String    @default("UTC")
+  currency            String    @default("USD")
+  businessHours       String    @default("{}")
+  escalationContacts  String    @default("[]")
+  supportedLanguages  String    @default("[\"en\"]")
+  responseTone        String    @default("professional")
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  roomTypes       RoomType[]
+  amenities       Amenity[]
+  services        Service[]
+  faqs            Faq[]
+  policies        Policy[]
+  conversations   Conversation[]
+  enquiries       Enquiry[]
+  serviceRequests ServiceRequest[]
+  staffMembers    StaffMember[]
+  reports         Report[]
+  internalNotes   InternalNote[]
+}
+
+model RoomType {
+  id          String   @id @default(cuid())
+  hotelId     String
+  hotel       Hotel    @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  capacity    Int
+  basePrice   Float
+  amenities   String   @default("[]")
+  images      String   @default("[]")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  enquiries   Enquiry[]
+
+  @@unique([hotelId, name])
+}
+
+model Amenity {
+  id        String  @id @default(cuid())
+  hotelId   String
+  hotel     Hotel   @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  name      String
+  category  String
+  icon      String?
+  createdAt DateTime @default(now())
+}
+
+model Service {
+  id          String   @id @default(cuid())
+  hotelId     String
+  hotel       Hotel    @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  category    String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  requests    ServiceRequest[]
+}
+
+model Faq {
+  id          String   @id @default(cuid())
+  hotelId     String
+  hotel       Hotel    @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  question    String
+  answer      String
+  category    String
+  language    String   @default("en")
+  tags        String   @default("[]")
+  isPublished Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Policy {
+  id          String   @id @default(cuid())
+  hotelId     String
+  hotel       Hotel    @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  title       String
+  content     String
+  category    String
+  language    String   @default("en")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model StaffMember {
+  id             String   @id @default(cuid())
+  hotelId        String
+  hotel          Hotel    @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  email          String
+  name           String
+  role           String
+  passwordHash   String
+  isActive       Boolean  @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  assignedEnquiries      Enquiry[]       @relation("AssignedEnquiries")
+  assignedRequests       ServiceRequest[] @relation("AssignedRequests")
+  internalNotes          InternalNote[]
+  @@unique([hotelId, email])
+}
+
+model Conversation {
+  id            String   @id @default(cuid())
+  hotelId       String
+  hotel         Hotel    @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  guestName     String?
+  guestEmail    String?
+  guestPhone    String?
+  language      String   @default("en")
+  status        String   @default("ACTIVE")
+  category      String?
+  summary       String?
+  metadata      String   @default("{}")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  messages      Message[]
+  enquiries     Enquiry[]
+  serviceRequests ServiceRequest[]
+}
+
+model Message {
+  id              String   @id @default(cuid())
+  conversationId  String
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role            String
+  content         String
+  metadata        String   @default("{}")
+  sources         String   @default("[]")
+  createdAt       DateTime @default(now())
+}
+
+model Enquiry {
+  id              String       @id @default(cuid())
+  hotelId         String
+  hotel           Hotel        @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  conversationId  String?
+  conversation    Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  checkInDate     DateTime
+  checkOutDate    DateTime
+  adults          Int          @default(1)
+  children        Int          @default(0)
+  roomTypeId      String?
+  roomType        RoomType?    @relation(fields: [roomTypeId], references: [id], onDelete: SetNull)
+  specialRequests String?
+  guestName       String
+  guestEmail      String
+  guestPhone      String?
+  status          String       @default("PENDING")
+  source          String       @default("CHAT")
+  assignedToId    String?
+  assignedTo      StaffMember? @relation("AssignedEnquiries", fields: [assignedToId], references: [id], onDelete: SetNull)
+  notes           String?
+  providerResponse String?
+  internalNotes   InternalNote[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model ServiceRequest {
+  id            String           @id @default(cuid())
+  hotelId       String
+  hotel         Hotel            @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  conversationId String?
+  conversation  Conversation?    @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  serviceId     String
+  service       Service          @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  guestName     String
+  guestRoom     String?
+  description   String
+  priority      String           @default("MEDIUM")
+  status        String           @default("PENDING")
+  assignedToId  String?
+  assignedTo    StaffMember?     @relation("AssignedRequests", fields: [assignedToId], references: [id], onDelete: SetNull)
+  resolvedAt    DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  notes         InternalNote[]
+}
+
+model InternalNote {
+  id                String   @id @default(cuid())
+  hotelId           String
+  hotel             Hotel    @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  staffMemberId     String
+  staffMember       StaffMember @relation(fields: [staffMemberId], references: [id], onDelete: Cascade)
+  enquiryId         String?
+  enquiry           Enquiry? @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  serviceRequestId  String?
+  serviceRequest    ServiceRequest? @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+  content           String
+  isPrivate         Boolean  @default(true)
+  createdAt         DateTime @default(now())
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  hotelId     String
+  hotel       Hotel    @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  type        String
+  periodStart DateTime
+  periodEnd   DateTime
+  data        String
+  generatedAt DateTime @default(now())
+}
